@@ -162,7 +162,7 @@ jobs:
           git log --format='%H%x09%an%x09%s' HEAD > all_commits.tsv
 
           selected=$(grep -Ei $'\t(Add|Fix|Support|Implement|Enable|Improve|Restore) ' all_commits.tsv \
-            | grep -Eiv 'signing|keystore|changelog|README|permission|Bump version|versionName' \
+            | grep -Eiv 'signing|keystore|changelog|README|permission|Bump version|versionName|release notes|workflow' \
             | head -1 || true)
 
           : > changes.md
