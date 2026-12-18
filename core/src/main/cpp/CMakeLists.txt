@@ -1,48 +1,41 @@
 cmake_minimum_required(VERSION 3.0)
 
-# 获取 git hash（兼容无 .git 元数据的源码快照：取不到时使用 fallback）
+# 获取内核版本信息
+# 直接从父仓库的 gitlink 读取 submodule commit，不依赖 submodule 是否被检出，
+# 也不依赖远程跟踪分支（GitHub Actions 浅克隆下 git branch -r / submodule foreach 均取不到）。
+# 分支名从 .gitmodules 的 branch = 行读取。
 
 message(STATUS "CMAKE_CURRENT_SOURCE_DIR= ${CMAKE_CURRENT_SOURCE_DIR}")
+
+# 父仓库根目录：core/src/main/cpp -> 上溯四级到仓库根
+get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../" ABSOLUTE)
+
+# 1) submodule commit = 父仓库 gitlink 记录的 hash
+set(COMMIT_HASH "")
 execute_process(
-  COMMAND git submodule foreach git log -1 --format=%H
-  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  COMMAND git rev-parse HEAD:core/src/foss/golang/clash
+  WORKING_DIRECTORY "${REPO_ROOT}"
   OUTPUT_VARIABLE COMMIT_HASH_RAW
   ERROR_QUIET
 )
-string(REPLACE "\n" ";" COMMIT_HASH_LIST "${COMMIT_HASH_RAW}")
-# 过滤掉 "Entering ..." 等噪声行，取第一个 40 位十六进制 hash
-set(COMMIT_HASH "")
-foreach(_line IN LISTS COMMIT_HASH_LIST)
-  string(STRIP "${_line}" _line)
-  if(_line MATCHES "^[0-9a-fA-F]{40}$")
-    set(COMMIT_HASH "${_line}")
-    break()
-  endif()
-endforeach()
-if(COMMIT_HASH STREQUAL "")
-  set(COMMIT_HASH "0000000000000000000000000000000000000000")
+string(STRIP "${COMMIT_HASH_RAW}" COMMIT_HASH_RAW)
+string(LENGTH "${COMMIT_HASH_RAW}" HASH_LEN)
+if(HASH_LEN EQUAL 40)
+  string(SUBSTRING "${COMMIT_HASH_RAW}" 0 7 COMMIT_HASH)
 endif()
-string(SUBSTRING ${COMMIT_HASH} 0 7 COMMIT_HASH)
+if(COMMIT_HASH STREQUAL "")
+  set(COMMIT_HASH "0000000")
+endif()
 message(STATUS "git hash= ${COMMIT_HASH}")
 
-# 获取分支名称（同样做容错）
-execute_process(
-  COMMAND git submodule foreach git branch -r --contains ${COMMIT_HASH}
-  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-  OUTPUT_VARIABLE CURRENT_BRANCH_RAW
-  ERROR_QUIET
-)
-string(REPLACE "\n" ";" CURRENT_BRANCH_LIST "${CURRENT_BRANCH_RAW}")
+# 2) 分支名 = .gitmodules 中 clash-foss 的 branch
 set(CURRENT_BRANCH "")
-foreach(_line IN LISTS CURRENT_BRANCH_LIST)
+file(STRINGS "${REPO_ROOT}/.gitmodules" GITMODULES_LINES)
+foreach(_line IN LISTS GITMODULES_LINES)
   string(STRIP "${_line}" _line)
-  string(REGEX MATCH "origin/" _matched "${_line}")
-  if(_matched AND NOT _line MATCHES "^Entering")
-    string(REGEX REPLACE "^.*origin/" "" CURRENT_BRANCH "${_line}")
-    string(REGEX REPLACE "[ \t\r\n]" "" CURRENT_BRANCH "${CURRENT_BRANCH}")
-    if(NOT CURRENT_BRANCH STREQUAL "")
-      break()
-    endif()
+  if(_line MATCHES "^branch[ \t]*=[ \t]*(.+)$")
+    string(STRIP "${CMAKE_MATCH_1}" CURRENT_BRANCH)
+    break()
   endif()
 endforeach()
 if(CURRENT_BRANCH STREQUAL "")
