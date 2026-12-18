@@ -126,6 +126,8 @@ jobs:
           generate_release_notes: true
 
       - name: Release Changelog Builder
+        # Optional: a fresh fork has no previous tag for `git describe` to compare.
+        continue-on-error: true
         uses: mikepenz/release-changelog-builder-action@v6
         with:
           configurationJson: |
