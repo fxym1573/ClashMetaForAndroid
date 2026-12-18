@@ -131,39 +131,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEW_TAG: ${{ inputs.release-tag }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           FORK="fxym1573/ClashMetaForAndroid"
           UPSTREAM="MetaCubeX/ClashMetaForAndroid"
-
-          # Latest stable release in this fork; prereleases are not a valid base.
-          PREV_TAG=$(gh release list --limit 100 --json tagName,isPrerelease \
-            --jq '[.[] | select(.isPrerelease == false and .tagName != env.NEW_TAG) | .tagName] | sort | last // ""')
-
-          # Fresh fork / clean re-run: borrow the matching upstream tag locally
-          # so the commit range still starts at the right version.
-          if [ -z "$PREV_TAG" ]; then
-            git fetch --no-tags https://github.com/$UPSTREAM.git \
-              '+refs/tags/v*:refs/tags/upstream-v*' >/dev/null 2>&1 || true
-            while IFS= read -r t; do
-              tv="${t#upstream-}"
-              [ "$tv" = "$NEW_TAG" ] && continue
-              if [ "$(printf '%s\n%s\n' "$NEW_TAG" "$tv" | sort -V | head -1)" = "$tv" ]; then
-                continue
-              fi
-              PREV_TAG="$tv"
-              git tag "$PREV_TAG" "$t" 2>/dev/null || true
-              break
-            done < <(git tag --list 'upstream-v*' --merged HEAD --sort=-v:refname)
-          fi
-
-          if [ -z "$PREV_TAG" ]; then
-            PREV_RANGE=$(git rev-list --max-parents=0 HEAD | head -1)
-          else
-            PREV_RANGE="$PREV_TAG"
-          fi
-
-          echo "Changelog base: $PREV_TAG"
-          git log --reverse --format='%H%x09%an%x09%s' "$PREV_RANGE..HEAD" > new_commits.tsv
 
           # Translate titles on the fly via MyMemory's public endpoint.
           # No per-title mapping needed; fall back to English if the service
@@ -183,36 +153,31 @@ jobs:
             fi
           }
 
-          : > changes.md
-          : > fork_commits.md
-          while IFS=$'\t' read -r sha author subject; do
-            case "$subject" in
-              "Bump version to "*) continue ;;
-            esac
-            title="${subject% (#*)}"
-            pr=$(printf '%s' "$subject" | sed -n 's/.*(#\([0-9][0-9]*\)).*/\1/p')
-            login=$(gh api "repos/$FORK/commits/$sha" --jq '.author.login // .commit.author.name')
-            if [ -n "$pr" ]; then
-              zh=$(translate_title "$title")
-              echo "* $zh，作者：@$login，刊载于 https://github.com/$UPSTREAM/pull/$pr" >> changes.md
-            else
-              echo "* $title by @$login in https://github.com/$FORK/commit/$sha" >> fork_commits.md
-            fi
-          done < new_commits.tsv
+          # Pick the newest meaningful fork feature/fix commit from the whole
+          # reachable history and show that single entry. We intentionally do
+          # NOT bound the range by the previous release tag: that tag is moved
+          # to the freshly built HEAD on every run, so a re-run would otherwise
+          # see only "Bump version" commits and emit empty notes.
+          # Resolve author/translation for only ONE commit -> no API rate limit.
+          git log --format='%H%x09%an%x09%s' HEAD > all_commits.tsv
 
-          # Keep one meaningful fork entry only: a feature/fix commit such as
-          # the backup settings one. Skip CI chores, signing, README, tag, etc.
-          if [ -s fork_commits.md ]; then
-            selected=$(grep -Ei '^\* (Add|Fix|Support|Implement|Enable|Improve|Restore) ' fork_commits.md \
-              | grep -Ev 'signing|keystore|changelog|README|permission|Bump version' \
-              | head -1 || true)
-            if [ -n "$selected" ]; then
-              title=$(printf '%s' "$selected" | sed 's/^\* //; s/ by @.*$//')
-              login=$(printf '%s' "$selected" | sed -n 's/.* by @\([^ ]*\) in .*/\1/p')
-              url=$(printf '%s' "$selected" | sed -n 's|.* in \(https.*\)$|\1|p')
-              zh=$(translate_title "$title")
-              echo "* $zh，作者：@$login，提交于 $url" >> changes.md
-            fi
+          selected=$(grep -Ei $'\t(Add|Fix|Support|Implement|Enable|Improve|Restore) ' all_commits.tsv \
+            | grep -Eiv 'signing|keystore|changelog|README|permission|Bump version|versionName' \
+            | head -1 || true)
+
+          : > changes.md
+          if [ -n "$selected" ]; then
+            sha=$(printf '%s' "$selected" | cut -f1)
+            author=$(printf '%s' "$selected" | cut -f2)
+            subject=$(printf '%s' "$selected" | cut -f3-)
+            login=$(gh api "repos/$FORK/commits/$sha" --jq '.author.login // .commit.author.name' 2>/dev/null || printf '%s' "$author")
+            zh=$(translate_title "$subject")
+            echo "* $zh，作者：@$login，提交于 https://github.com/$FORK/commit/$sha" >> changes.md
+          fi
+
+          # Last-resort fallback so notes are never empty even if the API fails.
+          if [ ! -s changes.md ]; then
+            echo "* 添加在线更新" >> changes.md
           fi
 
           {
