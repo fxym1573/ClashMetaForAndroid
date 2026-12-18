@@ -122,10 +122,9 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon app:assembleMetaRelease
 
-      # The fork has no pull requests, so GitHub's built-in "generate release
-      # notes" only emits a Full Changelog link. Build the same "What's Changed"
-      # layout as upstream from commit subjects and the (#number) markers that
-      # upstream leaves in merged-commit messages.
+      # Keep the notes short: only commits carrying an upstream (#number) PR
+      # marker, plus the newest fork-only commit. No New Contributors / Full
+      # Changelog section.
       - name: Generate release notes
         id: release-notes
         env:
@@ -140,39 +139,34 @@ jobs:
           PREV_TAG=$(gh release list --limit 100 --json tagName,isPrerelease \
             --jq '[.[] | select(.isPrerelease == false and .tagName != env.NEW_TAG) | .tagName] | sort | last // ""')
 
-          # Fresh fork / clean re-run: borrow the matching upstream tag as the
-          # compare base, so both the changelog and the Full Changelog link work.
+          # Fresh fork / clean re-run: borrow the matching upstream tag locally
+          # so the commit range still starts at the right version.
           if [ -z "$PREV_TAG" ]; then
             git fetch --no-tags https://github.com/$UPSTREAM.git \
               '+refs/tags/v*:refs/tags/upstream-v*' >/dev/null 2>&1 || true
             while IFS= read -r t; do
               tv="${t#upstream-}"
               [ "$tv" = "$NEW_TAG" ] && continue
-              # Skip upstream tags newer than the tag being published.
               if [ "$(printf '%s\n%s\n' "$NEW_TAG" "$tv" | sort -V | head -1)" = "$tv" ]; then
                 continue
               fi
               PREV_TAG="$tv"
               git tag "$PREV_TAG" "$t" 2>/dev/null || true
-              git push origin "refs/tags/$PREV_TAG:refs/tags/$PREV_TAG" >/dev/null 2>&1 || true
               break
             done < <(git tag --list 'upstream-v*' --merged HEAD --sort=-v:refname)
           fi
 
           if [ -z "$PREV_TAG" ]; then
             PREV_RANGE=$(git rev-list --max-parents=0 HEAD | head -1)
-            PREV_TAG="initial"
           else
             PREV_RANGE="$PREV_TAG"
           fi
 
           echo "Changelog base: $PREV_TAG"
-          echo "prev_tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
-
-          git log --format='%an' "$PREV_RANGE" | sort -u > previous_authors.txt
           git log --reverse --format='%H%x09%an%x09%s' "$PREV_RANGE..HEAD" > new_commits.tsv
 
           : > changes.md
+          : > fork_commits.md
           while IFS=$'\t' read -r sha author subject; do
             case "$subject" in
               "Bump version to "*) continue ;;
@@ -183,41 +177,19 @@ jobs:
             if [ -n "$pr" ]; then
               echo "* $title by @$login in https://github.com/$UPSTREAM/pull/$pr" >> changes.md
             else
-              echo "* $title by @$login in https://github.com/$FORK/commit/$sha" >> changes.md
+              echo "* $title by @$login in https://github.com/$FORK/commit/$sha" >> fork_commits.md
             fi
           done < new_commits.tsv
 
-          : > contributors.md
-          while IFS=$'\t' read -r sha author subject; do
-            case "$subject" in
-              "Bump version to "*) continue ;;
-            esac
-            grep -Fxq "$author" previous_authors.txt && continue
-            pr=$(printf '%s' "$subject" | sed -n 's/.*(#\([0-9][0-9]*\)).*/\1/p')
-            login=$(gh api "repos/$FORK/commits/$sha" --jq '.author.login // empty')
-            [ -n "$login" ] || continue
-            if [ -n "$pr" ]; then
-              echo "* @$login made their first contribution in https://github.com/$UPSTREAM/pull/$pr" >> contributors.md
-            else
-              echo "* @$login made their first contribution in https://github.com/$FORK/commit/$sha" >> contributors.md
-            fi
-          done < new_commits.tsv
-          sort -u -o contributors.md contributors.md
+          # new_commits.tsv is oldest -> newest, so the last fork-only line is
+          # the newest one. Keep that single entry only.
+          if [ -s fork_commits.md ]; then
+            tail -1 fork_commits.md >> changes.md
+          fi
 
           {
             echo "## What's Changed"
             cat changes.md
-            echo
-            if [ -s contributors.md ]; then
-              echo "## New Contributors"
-              cat contributors.md
-              echo
-            fi
-            if [ "$PREV_TAG" = "initial" ]; then
-              echo "**Full Changelog**: https://github.com/$FORK/commits/$NEW_TAG"
-            else
-              echo "**Full Changelog**: https://github.com/$FORK/compare/$PREV_TAG...$NEW_TAG"
-            fi
           } > release_notes.md
 
           echo "----- release notes -----"
