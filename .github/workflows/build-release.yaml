@@ -225,12 +225,15 @@ jobs:
           git tag -d "${{ inputs.release-tag }}" 2>/dev/null || \
             echo "No previous ${{ inputs.release-tag }} tag locally."
 
+      # Create/force-move the tag with plain git. The checkout step already
+      # persists GITHUB_TOKEN as credentials, so this works for both an
+      # existing and a missing tag (unlike update-tag's create-ref API call,
+      # which is denied with 403 when the tag does not exist yet).
       - name: Tag Repo
-        uses: richardsimko/update-tag@v3
-        with:
-          tag_name: ${{ inputs.release-tag }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: success()
+        run: |
+          git tag -f "${{ inputs.release-tag }}"
+          git push origin "refs/tags/${{ inputs.release-tag }}" --force
 
       - name: Upload Release
         uses: softprops/action-gh-release@v3
