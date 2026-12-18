@@ -123,7 +123,7 @@ jobs:
         run: ./gradlew --no-daemon app:assembleMetaRelease
 
       # Keep the notes short: only commits carrying an upstream (#number) PR
-      # marker, plus one fork-only commit (the first one in the fork delta).
+      # marker, plus one meaningful fork-only commit (feature/fix, not chores).
       # No New Contributors / Full Changelog section.
       - name: Generate release notes
         id: release-notes
@@ -181,11 +181,12 @@ jobs:
             fi
           done < new_commits.tsv
 
-          # new_commits.tsv is oldest -> newest. Keep one fork-only entry only:
-          # the first commit in the fork delta (the feature commit, instead of
-          # the following CI/README chores).
+          # Keep one meaningful fork entry only: a feature/fix commit such as
+          # the backup settings one. Skip CI chores, signing, README, tag, etc.
           if [ -s fork_commits.md ]; then
-            head -1 fork_commits.md >> changes.md
+            grep -Ei '^\* (Add|Fix|Support|Implement|Enable|Improve|Restore) ' fork_commits.md \
+              | grep -Ev 'signing|keystore|changelog|README|permission|Bump version' \
+              | head -1 >> changes.md || true
           fi
 
           {
