@@ -153,11 +153,44 @@ jobs:
             fi
           }
 
-          # Pick the newest meaningful fork feature/fix commit from the whole
-          # reachable history and show that single entry. We intentionally do
-          # NOT bound the range by the previous release tag: that tag is moved
-          # to the freshly built HEAD on every run, so a re-run would otherwise
-          # see only "Bump version" commits and emit empty notes.
+          # ---- Fixed section: upstream commits for the matching version ----
+          # When this release tag also exists upstream, freeze the list of
+          # upstream PR commits for that version (previous upstream tag..this
+          # tag). Upstream tags never move, so this section is identical on
+          # every re-run of the same version.
+          git fetch --no-tags https://github.com/$UPSTREAM.git \
+            '+refs/tags/v*:refs/tags/upstream-v*' >/dev/null 2>&1 || true
+
+          UPSTREAM_TAG="upstream-$NEW_TAG"
+          : > upstream.md
+          if git rev-parse -q --verify "refs/tags/$UPSTREAM_TAG" >/dev/null; then
+            # Closest earlier upstream tag, strictly lower than this version.
+            PREV_TAG=""
+            while IFS= read -r t; do
+              [ "$t" = "$UPSTREAM_TAG" ] && continue
+              if [ "$(printf '%s\n%s\n' "$UPSTREAM_TAG" "$t" | sort -V | head -1)" = "$t" ]; then
+                PREV_TAG="$t"
+                break
+              fi
+            done < <(git tag --list 'upstream-v*' --merged "$UPSTREAM_TAG" --sort=-v:refname)
+            [ -z "$PREV_TAG" ] && PREV_TAG=$(git rev-list --max-parents=0 "$UPSTREAM_TAG" | head -1)
+
+            echo "Upstream range for $NEW_TAG: $PREV_TAG..$UPSTREAM_TAG"
+            while IFS=$'\t' read -r sha author subject; do
+              case "$subject" in
+                "Bump version to "*) continue ;;
+              esac
+              pr=$(printf '%s' "$subject" | sed -n 's/.*(#\([0-9][0-9]*\)).*/\1/p')
+              [ -z "$pr" ] && continue
+              title="${subject% (#*)}"
+              login=$(gh api "repos/$UPSTREAM/commits/$sha" --jq '.author.login // .commit.author.name' 2>/dev/null || printf '%s' "$author")
+              zh=$(translate_title "$title")
+              echo "* $zh，作者：@$login，刊载于 https://github.com/$UPSTREAM/pull/$pr" >> upstream.md
+            done < <(git log --reverse --format='%H%x09%an%x09%s' "$PREV_TAG..$UPSTREAM_TAG")
+          fi
+
+          # ---- Dynamic section: this fork's newest meaningful feature commit ----
+          # From the whole reachable history; skip chores and script maintenance.
           # Resolve author/translation for only ONE commit -> no API rate limit.
           git log --format='%H%x09%an%x09%s' HEAD > all_commits.tsv
 
@@ -176,12 +209,15 @@ jobs:
           fi
 
           # Last-resort fallback so notes are never empty even if the API fails.
-          if [ ! -s changes.md ]; then
+          if [ ! -s changes.md ] && [ ! -s upstream.md ]; then
             echo "* 添加在线更新" >> changes.md
           fi
 
           {
             echo "## 发生了什么变化"
+            # Fixed upstream PR commits of the same version first.
+            cat upstream.md
+            # Then the dynamic fork-only feature commit(s).
             cat changes.md
           } > release_notes.md
 
