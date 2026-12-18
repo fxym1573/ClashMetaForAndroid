@@ -19,19 +19,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Delete any existing Release + tag for this version so re-running the
-      # same version starts clean (no manual tag deletion needed).
-      - name: Delete old ${{ inputs.release-tag }} release and tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release delete "${{ inputs.release-tag }}" --yes --cleanup-tag || \
-            echo "No previous ${{ inputs.release-tag }} release to delete."
-          git push origin --delete "${{ inputs.release-tag }}" 2>/dev/null || \
-            echo "No previous ${{ inputs.release-tag }} tag on remote."
-          git tag -d "${{ inputs.release-tag }}" 2>/dev/null || \
-            echo "No previous ${{ inputs.release-tag }} tag locally."
-
       - name: Checkout submodules
         run: git submodule update --init --recursive --force
 
@@ -223,6 +210,20 @@ jobs:
 
           echo "----- release notes -----"
           cat release_notes.md
+
+      # Delete the old release/tag only after build + notes have succeeded,
+      # so a failed build keeps the previous artifacts available.
+      - name: Delete old ${{ inputs.release-tag }} release and tag
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "${{ inputs.release-tag }}" --yes --cleanup-tag || \
+            echo "No previous ${{ inputs.release-tag }} release to delete."
+          git push origin --delete "${{ inputs.release-tag }}" 2>/dev/null || \
+            echo "No previous ${{ inputs.release-tag }} tag on remote."
+          git tag -d "${{ inputs.release-tag }}" 2>/dev/null || \
+            echo "No previous ${{ inputs.release-tag }} tag locally."
 
       - name: Tag Repo
         uses: richardsimko/update-tag@v3
