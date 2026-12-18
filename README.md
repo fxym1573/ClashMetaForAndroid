@@ -72,9 +72,7 @@ APP package name is `com.github.metacubex.clash.meta`
 
 #### Maintenance
 
-- When `MetaCubeX/Clash.Meta` kernel is updated to a new version, the `Update Dependencies` actions in this repo will be triggered automatically.
-  - It will pull the new version of the meta kernel, update all the golang dependencies, and create a PR without manual intervention.
-  - If there is any compile error in PR, you need to fix it before merging. Alternatively, you may merge the PR directly.
+- Kernel and Go dependency updates follow upstream `MetaCubeX/ClashMetaForAndroid`: the scheduled `Sync upstream` action merges upstream `main` into this fork (it can also be triggered manually). No separate dependency-update workflow is used here.
 - Manually triggering `Build Pre-Release` actions will compile and publish a `PreRelease` version.
 - Manually triggering `Build Release` actions will compile, tag and publish a `Release` version.
   - You must fill the blank `Release Tag` with the tag you want to release in the format of `v1.2.3`.
