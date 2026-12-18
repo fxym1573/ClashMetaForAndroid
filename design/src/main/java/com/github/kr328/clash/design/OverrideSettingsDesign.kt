@@ -70,7 +70,7 @@ class OverrideSettingsDesign(
         )
 
         val screen = preferenceScreen(context) {
-            category(R.string.general)
+            category(R.string.general, collapsible = true)
 
             editableText(
                 value = configuration::httpPort,
@@ -225,7 +225,7 @@ class OverrideSettingsDesign(
                 placeholder = R.string.dont_modify,
             )
 
-            category(R.string.dns)
+            category(R.string.dns, collapsible = true)
 
             val dnsDependencies: MutableList<Preference> = mutableListOf()
 

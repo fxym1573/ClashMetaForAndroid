@@ -27,6 +27,15 @@ import java.util.zip.ZipFile
 object VergeCompat {
     enum class Format { CMFA, VERGE, UNKNOWN }
 
+    /**
+     * Top-level entries that exist only for clash-verge-rev compatibility.
+     * A CMFA backup embeds them alongside its native entries so Verge can
+     * restore from the same archive; a native restore must skip them.
+     */
+    fun isVergeOnlyEntry(name: String): Boolean =
+        name == "config.yaml" || name == "profiles.yaml" || name == "verge.yaml" ||
+            name.startsWith("profiles/")
+
     data class VergeProfile(
         val name: String,
         val content: String,

@@ -1,7 +1,6 @@
 package com.github.kr328.clash.design.preference
 
 import android.view.View
-import android.widget.LinearLayout
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.databinding.PreferenceBackupItemBinding
 import com.github.kr328.clash.design.util.layoutInflater
@@ -50,18 +49,9 @@ fun PreferenceScreen.backupItem(configure: BackupItemPreference.() -> Unit) {
 
     impl.showExport = false
     impl.configure()
-    // addElement() would replace the card's XML layout params (and thus its
-    // margins), gluing every card into one block. Add with our own params so
-    // each backup entry renders as a separate, spaced card.
     val marginH = context.resources.getDimensionPixelSize(R.dimen.item_tailing_margin)
     val marginV = context.resources.getDimensionPixelSize(R.dimen.item_midden_margin) / 2
-    root.addView(
-        binding.root,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            setMargins(marginH, marginV, marginH, marginV)
-        }
-    )
+    addElement(impl) {
+        setMargins(marginH, marginV, marginH, marginV)
+    }
 }

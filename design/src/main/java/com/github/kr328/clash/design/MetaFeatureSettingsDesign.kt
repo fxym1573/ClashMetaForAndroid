@@ -4,12 +4,17 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
+import android.widget.RadioButton
 import androidx.core.content.getSystemService
 import androidx.core.widget.doOnTextChanged
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.design.databinding.DesignSettingsMetaFeatureBinding
 import com.github.kr328.clash.design.databinding.DialogAgeKeyHelperBinding
+import com.github.kr328.clash.design.databinding.DialogGeoUpdateBinding
+import com.github.kr328.clash.design.databinding.DialogGeoUpdateItemBinding
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.github.kr328.clash.design.preference.*
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.*
@@ -23,9 +28,19 @@ class MetaFeatureSettingsDesign(
     context: Context,
     configuration: ConfigurationOverride
 ) : Design<MetaFeatureSettingsDesign.Request>(context) {
-    enum class Request {
-        ResetOverride, ImportGeoIp, ImportGeoSite, ImportCountry, ImportASN
+    sealed class Request {
+        object ResetOverride : Request()
+        object ImportGeoIp : Request()
+        object ImportGeoSite : Request()
+        object ImportCountry : Request()
+        object ImportASN : Request()
+
+        /** Request an online database update from the chosen source URL. */
+        data class UpdateGeo(val key: String, val url: String, val displayName: String) : Request()
     }
+
+    /** A preset update source: display label resource + its download URL. */
+    data class GeoSource(val labelRes: Int, val url: String)
 
     private val binding = DesignSettingsMetaFeatureBinding
         .inflate(context.layoutInflater, context.root, false)
@@ -72,7 +87,7 @@ class MetaFeatureSettingsDesign(
         )
 
         val screen = preferenceScreen(context) {
-            category(R.string.age_key_category)
+            category(R.string.age_key_category, collapsible = true)
 
             clickable(
                 title = R.string.age_key_type_x25519,
@@ -92,7 +107,7 @@ class MetaFeatureSettingsDesign(
                 }
             }
 
-            category(R.string.settings)
+            category(R.string.settings, collapsible = true)
 
             selectableList(
                 value = configuration::unifiedDelay,
@@ -134,7 +149,7 @@ class MetaFeatureSettingsDesign(
 
             }
 
-            category(R.string.sniffer_setting)
+            category(R.string.sniffer_setting, collapsible = true)
 
             val snifferDependencies: MutableList<Preference> = mutableListOf()
 
@@ -304,46 +319,192 @@ class MetaFeatureSettingsDesign(
             )
             */
 
-            category(R.string.geox_files)
+            category(R.string.geox_files, collapsible = true)
 
-            clickable (
-                title = R.string.import_geoip_file,
-                summary = R.string.press_to_import,
-            ){
-                clicked {
+            // Show the upstream version when the source publishes one;
+            // otherwise show the local update time (OpenClash-style), so every
+            // online-updated database has a meaningful "current version".
+            fun versionText(key: String): CharSequence? {
+                val upstream = GeoVersionStore.getVersion(context, key)
+                // Upstream version (e.g. "202612180638") is kept as-is; the
+                // local update time may still be a legacy "yyyy-MM-dd HH:mm:ss"
+                // value, so cut off the time part and show the date only.
+                val value = if (!upstream.isNullOrBlank()) upstream
+                    else GeoVersionStore.getTime(context, key)?.substringBefore(' ')
+                return if (value.isNullOrBlank()) null
+                    else context.getString(R.string.geo_current_version, value)
+            }
+
+            geoDbItem {
+                title = context.getString(R.string.import_geoip_file)
+                version = versionText("geoip")
+                updateOnline {
+                    requestGeoUpdate("geoip", title, listOf(
+                        GeoSource(R.string.geo_source_alecthw_lite,
+                            "https://testingcf.jsdelivr.net/gh/alecthw/mmdb_china_ip_list@release/lite/Country.mmdb"),
+                        GeoSource(R.string.geo_source_alecthw,
+                            "https://testingcf.jsdelivr.net/gh/alecthw/mmdb_china_ip_list@release/Country.mmdb"),
+                        GeoSource(R.string.geo_source_hackl0us,
+                            "https://testingcf.jsdelivr.net/gh/Hackl0us/GeoIP2-CN@release/Country.mmdb"),
+                    ))
+                }
+                importLocal {
                     requests.trySend(Request.ImportGeoIp)
                 }
             }
 
-            clickable (
-                title = R.string.import_geosite_file,
-                summary = R.string.press_to_import,
-            ){
-                clicked {
+            geoDbItem {
+                title = context.getString(R.string.import_geosite_file)
+                version = versionText("geosite")
+                updateOnline {
+                    requestGeoUpdate("geosite", title, listOf(
+                        GeoSource(R.string.geo_source_geosite_loyalsoldier,
+                            "https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat"),
+                    ))
+                }
+                importLocal {
                     requests.trySend(Request.ImportGeoSite)
                 }
             }
 
-            clickable (
-                title = R.string.import_country_file,
-                summary = R.string.press_to_import,
-            ){
-                clicked {
+            geoDbItem {
+                title = context.getString(R.string.import_country_file)
+                version = versionText("country")
+                updateOnline { requestGeoUpdate("country", title, emptyList()) }
+                importLocal {
                     requests.trySend(Request.ImportCountry)
                 }
             }
-            
-            clickable (
-                title = R.string.import_asn_file,
-                summary = R.string.press_to_import,
-            ){
-                clicked {
+
+            geoDbItem {
+                title = context.getString(R.string.import_asn_file)
+                version = versionText("asn")
+                updateOnline {
+                    requestGeoUpdate("asn", title, listOf(
+                        GeoSource(R.string.geo_source_asn_xishang,
+                            "https://testingcf.jsdelivr.net/gh/xishang0128/geoip@release/GeoLite2-ASN.mmdb"),
+                    ))
+                }
+                importLocal {
                     requests.trySend(Request.ImportASN)
                 }
             }
         }
 
         binding.content.addView(screen.root)
+    }
+
+    /**
+     * Show the online-update source picker for a Geo database.
+     *
+     * Each source is a standalone card containing one radio button. The
+     * "-- Custom --" card additionally shows an inline URL field on the same
+     * row (always visible, editable only while that card is selected).
+     * Selecting a card and pressing Update sends [Request.UpdateGeo] carrying
+     * the download URL to the hosting activity.
+     */
+    private fun requestGeoUpdate(key: String, dbName: CharSequence, sources: List<GeoSource>) {
+        launch(Dispatchers.Main) {
+            val binding = DialogGeoUpdateBinding
+                .inflate(context.layoutInflater, context.root, false)
+
+            binding.geoUpdateTitle.text =
+                context.getString(R.string.geo_update_url_title, dbName)
+
+            // The built-in URL is always offered first and is the fallback when
+            // no other source has been remembered for this database.
+            val builtinUrl = GeoBuiltinUrls.defaultFor(key)
+            val effectiveUrl = GeoVersionStore.getUrl(context, key) ?: builtinUrl
+
+            // Each card owns a radio; keep references to enforce single-select.
+            val radios = mutableListOf<RadioButton>()
+            var customInputLayout: TextInputLayout? = null
+            var customInputEdit: TextInputEditText? = null
+            // Maps a radio to the URL it represents. Custom reads its input field.
+            val urlOf = mutableMapOf<RadioButton, () -> String?>()
+            // Remembered radio to pre-select when the dialog opens.
+            var defaultRadio: RadioButton? = null
+
+            fun addCard(labelRes: Int, url: String?, isCustom: Boolean) {
+                val item = DialogGeoUpdateItemBinding
+                    .inflate(context.layoutInflater, binding.geoSourceContainer, false)
+                if (isCustom) {
+                    item.geoSourceRadio.text = ""
+                    item.geoCustomUrlLayout.visibility = View.VISIBLE
+                    item.geoCustomUrlLayout.hint =
+                        context.getString(R.string.geo_source_custom)
+                    item.geoCustomUrlLayout.isEnabled = false
+                    item.geoCustomUrl.isEnabled = false
+                    customInputLayout = item.geoCustomUrlLayout
+                    customInputEdit = item.geoCustomUrl
+                    urlOf[item.geoSourceRadio] = { item.geoCustomUrl.text?.toString()?.trim() }
+                } else {
+                    item.geoSourceRadio.text = context.getString(labelRes)
+                    item.geoCustomUrlLayout.visibility = View.GONE
+                    urlOf[item.geoSourceRadio] = { url }
+                }
+
+                item.geoSourceRadio.setOnCheckedChangeListener { button, checked ->
+                    if (!checked) return@setOnCheckedChangeListener
+                    radios.forEach { other ->
+                        if (other !== button) other.isChecked = false
+                    }
+                    val editable = isCustom
+                    customInputLayout?.isEnabled = editable
+                    customInputEdit?.isEnabled = editable
+                }
+
+                radios.add(item.geoSourceRadio)
+                binding.geoSourceContainer.addView(item.root)
+            }
+
+            // Built-in card first, followed by the source-specific presets.
+            if (builtinUrl != null) {
+                addCard(R.string.geo_source_builtin, builtinUrl, false)
+                radios.lastOrNull()?.let { radio ->
+                    if (defaultRadio == null && effectiveUrl == builtinUrl) defaultRadio = radio
+                }
+            }
+            sources.forEach { source ->
+                addCard(source.labelRes, source.url, false)
+                if (effectiveUrl == source.url && defaultRadio == null) {
+                    defaultRadio = radios.lastOrNull()
+                }
+            }
+            addCard(R.string.geo_source_custom, null, true)
+
+            // A remembered custom URL (not matching any preset) pre-selects the
+            // custom card and fills it in; otherwise nothing is pre-selected.
+            if (defaultRadio == null && effectiveUrl != null && builtinUrl != effectiveUrl &&
+                sources.none { it.url == effectiveUrl }
+            ) {
+                customInputEdit?.setText(effectiveUrl)
+                radios.lastOrNull()?.let { it.isChecked = true }
+            }
+
+            val dialog = MaterialAlertDialogBuilder(context)
+                .setView(binding.root)
+                .create()
+
+            binding.geoUpdateCancel.setOnClickListener {
+                dialog.dismiss()
+            }
+            binding.geoUpdateConfirm.setOnClickListener {
+                val selected = radios.firstOrNull { it.isChecked }
+                val url = selected?.let { urlOf[it]?.invoke() }
+                if (url.isNullOrBlank()) {
+                    launch { showToast(R.string.geo_update_select_source, ToastDuration.Short) }
+                    return@setOnClickListener
+                }
+                requests.trySend(Request.UpdateGeo(key, url, dbName.toString()))
+                dialog.dismiss()
+            }
+
+            // Pre-select the remembered (or built-in) source once all cards exist.
+            defaultRadio?.isChecked = true
+
+            dialog.show()
+        }
     }
 
     private fun requestAgeKeyHelper(hybrid: Boolean) {

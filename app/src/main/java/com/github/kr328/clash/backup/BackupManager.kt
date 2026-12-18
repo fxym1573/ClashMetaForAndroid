@@ -198,20 +198,26 @@ object BackupManager {
         getBackupFile(context, filename).delete()
 
     /**
-     * Restore a backup. Caller is responsible for stopping Clash service and
-     * restarting the app afterwards.
+     * Restore a backup. [archive] is the actual archive file: for local backups
+     * it lives in backupsDir, while WebDAV backups are downloaded to cacheDir
+     * under a temporary name — resolving by name here would fail for WebDAV.
+     * Caller is responsible for stopping Clash service and restarting the app.
      */
-    fun restoreBackup(context: Context, filename: String) {
+    fun restoreBackup(context: Context, archive: File) {
         val dataDir = context.filesDir.parentFile
             ?: throw IOException("Cannot resolve app data directory")
-        val zipFile = getBackupFile(context, filename)
-        if (!zipFile.exists()) throw IOException("Backup not found: $filename")
+        if (!archive.exists()) throw IOException("Backup not found: ${archive.name}")
 
-        ZipFile(zipFile).use { zip ->
+        ZipFile(archive).use { zip ->
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
                 if (entry.isDirectory) continue
+
+                // CMFA backups embed clash-verge-rev entries for cross-app
+                // compatibility. They are not part of CMFA's native data
+                // layout and must not be extracted into dataDir on restore.
+                if (VergeCompat.isVergeOnlyEntry(entry.name)) continue
 
                 val target = File(dataDir, entry.name)
                 // Safety: ensure the resolved target stays inside dataDir
@@ -227,7 +233,7 @@ object BackupManager {
             }
         }
 
-        Log.i("Backup restored: $filename")
+        Log.i("Backup restored: ${archive.name}")
     }
 
     private fun isZipFile(file: File): Boolean = try {

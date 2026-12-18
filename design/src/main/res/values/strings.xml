@@ -437,11 +437,31 @@
     <string name="mmdb_url" translatable="false">https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/country.mmdb</string>
     <string name="geosite_url" translatable="false">https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat</string>
     <string name="geox_files" >Geo Files</string>
-    <string name="import_geoip_file">Import GeoIP Database</string>
-    <string name="import_geosite_file">Import GeoSite Database</string>
-    <string name="import_country_file">Import Country Database</string>
-    <string name="import_asn_file">Import ASN Database</string>
+    <string name="import_geoip_file">GeoIP Database</string>
+    <string name="import_geosite_file">GeoSite Database</string>
+    <string name="import_country_file">Country Database</string>
+    <string name="import_asn_file">ASN Database</string>
     <string name="press_to_import">Press to import...</string>
+    <string name="geo_update_online">Update Online</string>
+    <string name="geo_import_local">Import Local</string>
+    <string name="geo_update_url_title">%1$s Update URL</string>
+    <string name="geo_source_alecthw_lite">Alecthw-lite-Version (default, all countries, only iso_code and geoname_id)</string>
+    <string name="geo_source_alecthw">Alecthw-Version (all countries, full official data)</string>
+    <string name="geo_source_hackl0us">Hackl0us-Version (China only)</string>
+    <string name="geo_source_geosite_loyalsoldier">Loyalsoldier-Version (default, all site data)</string>
+    <string name="geo_source_asn_xishang">xishang0128-Version (default, GeoLite2 ASN data)</string>
+    <string name="geo_source_builtin">Built-in (default, MetaCubeX)</string>
+    <string name="geo_source_custom">-- Custom --</string>
+    <string name="geo_current_version">Current version: %1$s</string>
+    <string name="geo_custom_url_hint">Custom update URL</string>
+    <string name="geo_update_select_source">Please select an update source</string>
+    <string name="geo_update_downloading">Updating %1$s…</string>
+    <string name="geo_update_success">%1$s updated, restart to take effect</string>
+    <string name="geo_update_not_modified">%1$s is already up to date</string>
+    <string name="geo_update_failed">Failed to update %1$s: %2$s</string>
+    <string name="geo_update_restart_hint">Database updated. Restart the app now to take effect?</string>
+    <string name="geo_update_restart_now">Restart now</string>
+    <string name="geo_update_restart_later">Later</string>
     <string name="geofile_import_failed">Import failed</string>
     <string name="geofile_unknown_db_format">Unknown Database format</string>
     <string name="geofile_unknown_db_format_message">Only %1$s are supported</string>

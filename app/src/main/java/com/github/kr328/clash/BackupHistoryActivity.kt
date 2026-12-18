@@ -137,7 +137,7 @@ class BackupHistoryActivity : BaseActivity<BackupHistoryDesign>() {
                             val format = ZipFile(archive).use { VergeCompat.detectFormat(it) }
                             when (format) {
                                 VergeCompat.Format.CMFA -> {
-                                    BackupManager.restoreBackup(this@BackupHistoryActivity, archive.name)
+                                    BackupManager.restoreBackup(this@BackupHistoryActivity, archive)
                                     true
                                 }
                                 VergeCompat.Format.VERGE -> {

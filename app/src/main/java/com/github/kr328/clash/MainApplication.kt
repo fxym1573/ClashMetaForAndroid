@@ -5,6 +5,7 @@ import android.content.Context
 import com.github.kr328.clash.common.Global
 import com.github.kr328.clash.common.compat.currentProcessName
 import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.design.util.GeoVersionStore
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.service.util.sendServiceRecreated
 import com.github.kr328.clash.util.clashDir
@@ -47,6 +48,9 @@ class MainApplication : Application() {
             FileOutputStream(geoipFile).use {
                 assets.open("geoip.metadb").copyTo(it)
             }
+            // 数据库被重置为内置版本，清除在线更新记录的元数据（版本/ETag/时间），
+            // 避免界面显示的版本与实际加载的数据库不一致，也让下次更新做完整下载
+            GeoVersionStore.remove(this, "geoip")
         }
 
         val geositeFile = File(clashDir, "geosite.dat")
@@ -57,6 +61,7 @@ class MainApplication : Application() {
             FileOutputStream(geositeFile).use {
                 assets.open("geosite.dat").copyTo(it)
             }
+            GeoVersionStore.remove(this, "geosite")
         }
 
         val asnFile = File(clashDir, "ASN.mmdb")
@@ -67,6 +72,7 @@ class MainApplication : Application() {
             FileOutputStream(asnFile).use {
                 assets.open("ASN.mmdb").copyTo(it)
             }
+            GeoVersionStore.remove(this, "asn")
         }
 
         val bundleMRSFile = File(clashDir, "BundleMRS.7z")
