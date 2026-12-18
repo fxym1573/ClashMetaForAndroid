@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <data />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Source tabs + refresh action -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tab_layout"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/tab_layout_height"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                app:tabBackground="@android:color/transparent"
+                app:tabGravity="fill"
+                app:tabIndicatorColor="?attr/colorPrimary"
+                app:tabIndicatorHeight="2dp"
+                app:tabMode="fixed"
+                app:tabSelectedTextColor="?attr/colorPrimary"
+                app:tabTextColor="?attr/colorControlNormal" />
+
+            <ImageButton
+                android:id="@+id/refresh_view"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/backup_history_refresh"
+                android:src="@drawable/ic_baseline_sync" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/summary_view"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/item_tailing_margin"
+            android:paddingTop="8dp"
+            android:paddingEnd="@dimen/item_tailing_margin"
+            android:textColor="?attr/colorControlNormal"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/category_view"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/item_tailing_margin"
+            android:paddingTop="12dp"
+            android:paddingBottom="4dp"
+            android:paddingEnd="@dimen/item_tailing_margin"
+            android:text="@string/backup_history_records"
+            android:textColor="?attr/colorControlNormal"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/backup_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+    </LinearLayout>
+</layout>

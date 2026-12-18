@@ -56,9 +56,38 @@ dependencies {
     implementation(libs.kotlin.serialization.json)
 }
 
+/**
+ * The golang-android plugin appends the `debug` build tag to every debuggable
+ * variant (see GolangBuildTask.applyFor). For the mihomo kernel that enables
+ * sing's Buffer.Leak() assertion, which panics with "leaking buffer" (SIGABRT)
+ * inside the HTTP proxy listener and kills the whole native process. Strip the
+ * tag so debug builds behave like release for the kernel. Application/Kotlin
+ * logging is unaffected -- `debug` is a Go-only build tag.
+ */
+fun stripGoDebugTag(task: GolangBuildTask) {
+    val cmd = task.commandLine.toMutableList()
+    val tagsIndex = cmd.indexOf("-tags")
+    if (tagsIndex < 0 || tagsIndex + 1 >= cmd.size) return
+    val tags = cmd[tagsIndex + 1].split(",")
+    val remaining = tags.filter { it != "debug" }
+    if (remaining.size == tags.size) return // no debug tag, nothing to do
+    if (remaining.isEmpty()) {
+        cmd.removeAt(tagsIndex + 1)
+        cmd.removeAt(tagsIndex)
+    } else {
+        cmd[tagsIndex + 1] = remaining.joinToString(",")
+    }
+    task.commandLine = cmd
+    println("[core] stripped 'debug' Go tag for ${task.name}: -tags=${cmd.getOrNull(tagsIndex + 1) ?: ""}")
+}
+
 afterEvaluate {
-    tasks.withType(GolangBuildTask::class.java).forEach {
-        it.inputs.dir(golangSource)
+    tasks.withType(GolangBuildTask::class.java).forEach { task ->
+        task.inputs.dir(golangSource)
+        stripGoDebugTag(task)
+        // Safety net: re-apply just before execution in case the plugin sets
+        // commandLine later than afterEvaluate. Idempotent (no-op if already clean).
+        task.doFirst { stripGoDebugTag(task) }
     }
 }
 

@@ -1,0 +1,55 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: '0 10 * * *'   # UTC 10:00 = 北京时间 18:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add upstream remote
+        run: |
+          git remote add upstream https://github.com/MetaCubeX/ClashMetaForAndroid.git || \
+          git remote set-url upstream https://github.com/MetaCubeX/ClashMetaForAndroid.git
+          git fetch upstream main --tags
+
+      - name: Merge upstream into fork main
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BEFORE=$(git rev-parse HEAD)
+          if git merge --no-edit upstream/main; then
+            echo "Merge upstream succeeded."
+          else
+            git merge --abort || true
+            echo "::error::Merge conflict. Resolve manually, then rerun this workflow."
+            exit 1
+          fi
+          AFTER=$(git rev-parse HEAD)
+          if [ "$BEFORE" != "$AFTER" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git submodule update --init --recursive --force
+            git push origin main
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Fork is already up to date."
+          fi
+
+      - name: Trigger pre-release build
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build-pre-release.yaml --ref main

@@ -47,7 +47,14 @@ object ProfileProcessor {
 
                 Clash.setAgeSecretKey(snapshot.ageSecretKey?.takeIf { it.isNotBlank() })
 
-                val force = snapshot.type != Profile.Type.File
+                // Url profiles normally force a network fetch. But when restoring from
+                // a backup the pending config.yaml is already filled with the saved
+                // content — keep it and skip the fetch so restore works offline and
+                // doesn't get stuck pending when the subscription URL is unreachable.
+                // A freshly created subscription has an empty config.yaml and still fetches.
+                val restoredConfig = context.processingDir.resolve("config.yaml")
+                val force = snapshot.type != Profile.Type.File &&
+                    (!restoredConfig.exists() || restoredConfig.length() == 0L)
                 val subscriptionInfo = fetchProfile(context, snapshot.source, force, callback)
 
                 profileLock.withLock {

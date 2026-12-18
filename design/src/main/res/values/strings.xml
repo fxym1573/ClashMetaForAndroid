@@ -20,6 +20,7 @@
     <string name="format_profile_activated">%s Activated</string>
 
     <string name="logs">Logs</string>
+    <string name="backup">Backup</string>
     <string name="settings">Settings</string>
     <string name="help">Help</string>
     <string name="about">About</string>
@@ -242,6 +243,70 @@
 
     <string name="tips_properties"><![CDATA[Accept Only <strong>Clash Config</strong>(including <strong>Proxy</strong>/<strong>Rules</strong>)]]></string>
     <string name="tips_help"><![CDATA[Clash Meta for Android is a <strong>freeware</strong> and we do <strong>NOT</strong> provide any service for it]]></string>
+    <!-- Backup & restore -->
+    <string name="backup_manual_title">Manual Backup</string>
+    <string name="backup_now">Backup now</string>
+    <string name="backup_view_records">View records</string>
+    <string name="backup_local_desc">Create a backup in this device\'s app data directory.</string>
+    <string name="backup_webdav_desc">Once WebDAV is configured, backups can be uploaded directly to the server.</string>
+    <string name="backup_local_summary">%d local backup(s) saved</string>
+    <string name="backup_history">Backup history</string>
+    <string name="backup_local_history_summary">View and restore local backups</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_import_summary">Import a backup from a .zip file</string>
+
+    <string name="backup_webdav_title">WebDAV</string>
+    <string name="backup_webdav_configure">Configure WebDAV</string>
+    <string name="backup_webdav_configured">Server configured</string>
+    <string name="backup_webdav_not_configured">Not configured</string>
+    <string name="backup_webdav_backup_now">Backup to WebDAV</string>
+    <string name="backup_webdav_history_summary">View and restore WebDAV backups</string>
+    <string name="backup_webdav_tips"><![CDATA[Enter your WebDAV server URL (e.g. <strong>https://dav.example.com</strong>), username and password. Backups are stored in the <strong>clash-backups</strong> folder.]]></string>
+    <string name="backup_webdav_url">Server URL</string>
+    <string name="backup_webdav_url_summary">https://host:port/path</string>
+    <string name="backup_webdav_url_hint">WebDAV server URL http(s)://</string>
+    <string name="backup_webdav_refresh">Test connection</string>
+    <string name="backup_webdav_dialog_title">WebDAV settings</string>
+    <string name="backup_webdav_connect_success">Connection successful</string>
+    <string name="backup_webdav_connect_failed">Connection failed</string>
+    <string name="backup_webdav_save">Save</string>
+    <string name="backup_webdav_saved">Saved</string>
+    <string name="backup_webdav_connect_failed_code">Connection failed (%1$s)</string>
+    <string name="backup_webdav_username">Username</string>
+    <string name="backup_webdav_password">Password</string>
+
+    <string name="backup_history_local">Local backups</string>
+    <string name="backup_history_webdav">WebDAV backups</string>
+    <string name="backup_history_empty">No backups found</string>
+    <string name="backup_history_item">Backup</string>
+    <string name="backup_history_records">Backup records</string>
+    <string name="backup_history_refresh">Refresh</string>
+    <string name="backup_history_summary">%1$d backup(s)%2$s</string>
+    <string name="backup_history_latest_suffix"> · last %1$s</string>
+    <string name="backup_relative_just_now">just now</string>
+    <string name="backup_relative_minutes">%1$d min ago</string>
+    <string name="backup_relative_hours">%1$d hours ago</string>
+    <string name="backup_relative_days">%1$d days ago</string>
+
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_confirm">Restore this backup? Current configuration will be overwritten and the app will restart.</string>
+    <string name="backup_restore_success">Restore successful, restarting…</string>
+    <string name="backup_restore_verge_success">Imported %1$d Clash configuration(s)</string>
+    <string name="backup_restore_failed">Restore failed</string>
+
+    <string name="backup_delete">Delete</string>
+    <string name="backup_delete_confirm">Delete this backup?</string>
+    <string name="backup_delete_success">Deleted</string>
+    <string name="backup_delete_failed">Delete failed</string>
+
+    <string name="backup_export">Export</string>
+    <string name="backup_export_success">Exported</string>
+    <string name="backup_export_failed">Export failed</string>
+
+    <string name="backup_create_success">Backup created</string>
+    <string name="backup_create_failed">Backup failed</string>
+    <string name="backup_import_success">Backup imported</string>
+    <string name="backup_import_failed">Import failed: invalid backup file</string>
 
     <string name="google_play_url" translatable="false">https://play.google.com/store/apps/details?id=com.github.kr328.clash</string>
 

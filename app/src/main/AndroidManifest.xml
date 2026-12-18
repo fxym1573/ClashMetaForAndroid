@@ -148,6 +148,21 @@
             android:exported="false"
             android:label="@string/logcat" />
         <activity
+            android:name=".BackupSettingsActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/backup" />
+        <activity
+            android:name=".BackupHistoryActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/backup_history_records" />
+        <activity
+            android:name=".BackupWebdavActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/backup_webdav_title" />
+        <activity
             android:name=".SettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
@@ -225,5 +240,6 @@
                 <data android:scheme="android_secret_code" android:host="252746382" />
             </intent-filter>
         </receiver>
+
     </application>
 </manifest>
