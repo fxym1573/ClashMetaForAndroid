@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Public Downloads/ClashMeta directory (legacy Android < 10 install path) -->
+    <external-path
+        name="clashmeta_downloads"
+        path="Download/ClashMeta/" />
+
+    <!-- App external files, in case a future download target uses them -->
+    <external-files-path
+        name="clashmeta_external_files"
+        path="." />
+</paths>

@@ -2,6 +2,7 @@ package com.github.kr328.clash
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -22,11 +23,14 @@ import com.github.kr328.clash.util.stopClashService
 import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import com.github.kr328.clash.core.bridge.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import com.github.kr328.clash.design.R as DesignR
 
 class MainActivity : BaseActivity<MainDesign>() {
@@ -78,7 +82,9 @@ class MainActivity : BaseActivity<MainDesign>() {
                         MainDesign.Request.OpenHelp ->
                             startActivity(HelpActivity::class.intent)
                         MainDesign.Request.OpenAbout ->
-                            design.showAbout(queryAppVersionName())
+                            design.showAbout(queryAppVersionName()) {
+                                launch { checkForUpdate() }
+                            }
                     }
                 }
                 if (clashRunning) {
@@ -147,6 +153,123 @@ class MainActivity : BaseActivity<MainDesign>() {
     private suspend fun queryAppVersionName(): String {
         return withContext(Dispatchers.IO) {
             packageManager.getPackageInfo(packageName, 0).versionName + "\n" + Bridge.nativeCoreVersion().replace("_", "-")
+        }
+    }
+
+    private suspend fun queryVersion(): String {
+        return withContext(Dispatchers.IO) {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        }
+    }
+
+    private suspend fun checkForUpdate() {
+        design?.notifyChecking()
+        try {
+            val latest = UpdateChecker.checkLatest()
+            val current = queryVersion()
+            if (UpdateChecker.isNewer(latest.version, current)) {
+                design?.showUpdateResult(
+                    MainDesign.UpdateInfo(latest.version, latest.url, latest.changes),
+                    current
+                ) {
+                    launch { downloadWithMirrorSelection(latest) }
+                }
+            } else {
+                design?.showToast(DesignR.string.update_up_to_date, ToastDuration.Long)
+            }
+        } catch (e: Exception) {
+            design?.showToast(
+                getString(DesignR.string.update_check_failed, e.message ?: e.toString()),
+                ToastDuration.Long
+            )
+        }
+    }
+
+    private fun openUrl(url: String) {
+        if (url.isBlank()) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            launch { design?.showToast(DesignR.string.update_open_failed, ToastDuration.Long) }
+        }
+    }
+
+    /**
+     * 立即下载入口：先测速并选择下载线路（GitHub 直连 / 加速镜像），
+     * 选中后把镜像前缀拼到 APK 地址前，再走下载 → 授权 → 安装流程。
+     */
+    private suspend fun downloadWithMirrorSelection(latest: UpdateChecker.Result) {
+        if (latest.downloadUrl.isBlank()) {
+            design?.showToast(getString(DesignR.string.download_failed, "No APK asset"), ToastDuration.Long)
+            return
+        }
+
+        val mirror = design?.pickMirror { MirrorSelector.probeAll().map { it.url to it.latencyMs } }
+        if (mirror == null) return // 用户取消
+
+        val downloadUrl = MirrorSelector.buildUrl(mirror, latest.downloadUrl)
+        downloadAndInstall(latest, downloadUrl)
+    }
+
+    private suspend fun downloadAndInstall(
+        latest: UpdateChecker.Result,
+        downloadUrl: String = latest.downloadUrl,
+    ) {
+        if (downloadUrl.isBlank()) {
+            design?.showToast(getString(DesignR.string.download_failed, "No APK asset"), ToastDuration.Long)
+            return
+        }
+
+        val cancelled = AtomicBoolean(false)
+        design?.showDownload(latest.downloadName) { cancelled.set(true) }
+
+        val uri: Uri? = try {
+            ApkDownloader.download(
+                context = this,
+                url = downloadUrl,
+                fileName = latest.downloadName,
+                onProgress = { p -> design?.updateDownload(p.percent, p.downloaded, p.total) },
+                isCancelled = { cancelled.get() },
+            )
+        } catch (e: CancellationException) {
+            design?.dismissDownload()
+            return
+        } catch (e: Exception) {
+            design?.dismissDownload()
+            design?.showToast(
+                getString(DesignR.string.download_failed, e.message ?: e.toString()),
+                ToastDuration.Long,
+            )
+            return
+        }
+
+        design?.dismissDownload()
+        if (uri == null) return
+
+        design?.showToast(DesignR.string.download_success, ToastDuration.Short)
+
+        // Need the "install unknown apps" permission on Android 8+.
+        if (!ApkInstaller.canInstallUnknownApps(this)) {
+            design?.showToast(DesignR.string.install_permission_required, ToastDuration.Long)
+            try {
+                startActivityForResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                    ApkInstaller.unknownSourcesSettingsIntent(this),
+                )
+            } catch (e: Exception) {
+                // Settings screen unavailable; continue to attempt the install anyway.
+            }
+            // After returning from Settings, if still not granted, stop here.
+            if (!ApkInstaller.canInstallUnknownApps(this)) return
+        }
+
+        try {
+            startActivity(ApkInstaller.installIntent(uri))
+        } catch (e: Exception) {
+            design?.showToast(
+                getString(DesignR.string.download_failed, e.message ?: e.toString()),
+                ToastDuration.Long,
+            )
         }
     }
 

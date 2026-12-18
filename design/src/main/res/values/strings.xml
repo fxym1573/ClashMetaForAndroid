@@ -24,6 +24,33 @@
     <string name="settings">Settings</string>
     <string name="help">Help</string>
     <string name="about">About</string>
+    <string name="about_and_update">About &amp; Update</string>
+    <string name="check_update">Check for update</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current_version">Current version: %1$s</string>
+    <string name="update_latest_version">Latest version: %1$s</string>
+    <string name="update_available">Update available</string>
+    <string name="update_download">Download now</string>
+    <string name="update_later">Remind me later</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_open_failed">Unable to open browser</string>
+    <string name="update_changes">What\'s Changed</string>
+    <string name="update_no_changes">No change details in this release.</string>
+    <string name="download_title">Downloading Update</string>
+    <string name="download_cancel">Cancel</string>
+    <string name="download_progress_text">%1$d%% · %2$s / %3$s</string>
+    <string name="download_success">Download complete, preparing to install</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="install_permission_required">Please allow installing unknown apps to update</string>
+    <string name="mirror_title">Select Download Source</string>
+    <string name="mirror_title_stats">Select Download Source (%1$d/%2$d available, by latency)</string>
+    <string name="mirror_hint">Measuring all mirrors, please wait… (the first time may take a few seconds)</string>
+    <string name="mirror_direct">Direct (GitHub)</string>
+    <string name="mirror_timeout">Timeout</string>
+    <string name="mirror_latency">%1$d ms</string>
+    <string name="mirror_cancel">Cancel</string>
+    <string name="mirror_confirm">Start Download</string>
 
     <string name="copied">Copied</string>
 
