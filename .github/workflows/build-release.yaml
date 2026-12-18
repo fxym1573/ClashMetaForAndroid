@@ -123,8 +123,8 @@ jobs:
         run: ./gradlew --no-daemon app:assembleMetaRelease
 
       # Keep the notes short: only commits carrying an upstream (#number) PR
-      # marker, plus the newest fork-only commit. No New Contributors / Full
-      # Changelog section.
+      # marker, plus one fork-only commit (the first one in the fork delta).
+      # No New Contributors / Full Changelog section.
       - name: Generate release notes
         id: release-notes
         env:
@@ -181,10 +181,11 @@ jobs:
             fi
           done < new_commits.tsv
 
-          # new_commits.tsv is oldest -> newest, so the last fork-only line is
-          # the newest one. Keep that single entry only.
+          # new_commits.tsv is oldest -> newest. Keep one fork-only entry only:
+          # the first commit in the fork delta (the feature commit, instead of
+          # the following CI/README chores).
           if [ -s fork_commits.md ]; then
-            tail -1 fork_commits.md >> changes.md
+            head -1 fork_commits.md >> changes.md
           fi
 
           {
