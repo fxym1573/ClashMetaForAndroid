@@ -165,18 +165,22 @@ jobs:
           echo "Changelog base: $PREV_TAG"
           git log --reverse --format='%H%x09%an%x09%s' "$PREV_RANGE..HEAD" > new_commits.tsv
 
-          # Translate known subjects into Chinese; unknown titles keep the
-          # original English text. Add new cases here as upstream titles appear.
+          # Translate titles on the fly via MyMemory's public endpoint.
+          # No per-title mapping needed; fall back to English if the service
+          # is unavailable or its anonymous quota is exhausted.
           translate_title() {
-            case "$1" in
-              "Fix VPN hotspot routing with private-network bypass enabled.")
-                printf '修复启用私有网络绕过时的 VPN 热点路由问题' ;;
-              "Update Dependencies")
-                printf '更新依赖关系' ;;
-              "Add backup settings with WebDAV and Verge compatibility; add upstream sync workflow")
-                printf '添加兼容 WebDAV 和 Verge 的备份设置，并添加上游同步工作流' ;;
-              *) printf '%s' "$1" ;;
-            esac
+            local zh
+            zh=$(curl -fsSG --max-time 15 \
+              --data-urlencode "q=$1" \
+              --data-urlencode 'langpair=en|zh-CN' \
+              'https://api.mymemory.translated.net/get' 2>/dev/null \
+              | python3 -c 'import json,sys; print((json.load(sys.stdin).get("responseData") or {}).get("translatedText") or "", end="")' 2>/dev/null || true)
+            zh="${zh%。}"
+            if [ -z "$zh" ]; then
+              printf '%s' "$1"
+            else
+              printf '%s' "$zh"
+            fi
           }
 
           : > changes.md
