@@ -62,13 +62,12 @@ jobs:
           echo "versonName=$VERSION_TAG" >> $GITHUB_OUTPUT          # "1.2.3"
           echo "versonCode=$VERSION_CODE" >> $GITHUB_OUTPUT         # "102003"
       
-      # Re-write version in build.gradle.kts
+      # Re-write version in build.gradle.kts (native shell, no third-party action)
       - name: Re-write version
-        uses: Devofure/advance-android-version-actions@v1.5
-        with:
-          gradlePath: build.gradle.kts
-          versionCode: ${{ steps.process-version.outputs.versonCode }}
-          versionName: ${{ steps.process-version.outputs.versonName }}
+        run: |
+          sed -i 's/versionName = "[^"]*"/versionName = "${{ steps.process-version.outputs.versonName }}"/' build.gradle.kts
+          sed -i 's/versionCode = [0-9]*/versionCode = ${{ steps.process-version.outputs.versonCode }}/' build.gradle.kts
+          grep -E 'versionName = |versionCode = ' build.gradle.kts | head -2
       
       # If any change found, commit it and push
       - name: Commit and push if changes

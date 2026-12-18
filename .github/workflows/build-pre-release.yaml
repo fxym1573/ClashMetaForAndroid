@@ -71,13 +71,16 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon app:assembleAlphaRelease
 
-      # Delete old Prerelease-alpha (tolerate missing tag on first run)
-      - uses: dev-drprasad/delete-tag-and-release@v1.1
+      # Delete old Prerelease-alpha release + tag (native gh CLI, no third-party action)
+      - name: Delete old Prerelease-alpha
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete Prerelease-alpha --yes --cleanup-tag || \
+            echo "No previous Prerelease-alpha release to delete."
+          git push origin --delete Prerelease-alpha 2>/dev/null || \
+            echo "No previous Prerelease-alpha tag to delete."
         continue-on-error: true
-        with:
-          tag_name: Prerelease-alpha
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          delete_release: true
 
       - name: Tag Repo
         uses: richardsimko/update-tag@v3
