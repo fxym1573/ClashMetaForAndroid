@@ -48,8 +48,31 @@ jobs:
             echo "Fork is already up to date."
           fi
 
-      - name: Trigger pre-release build
+      - name: Resolve upstream version
+        id: version
         if: steps.merge.outputs.changed == 'true'
+        run: |
+          UPSTREAM_TAG=$(git ls-remote --tags --refs upstream 'refs/tags/v*' \
+            | awk -F/ '{print $NF}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          LOCAL_TAG=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "Upstream tag: $UPSTREAM_TAG | Fork tag: $LOCAL_TAG"
+          echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          if [ -n "$UPSTREAM_TAG" ] && [ "$UPSTREAM_TAG" != "$LOCAL_TAG" ]; then
+            echo "new_version=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "new_version=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger full release (upstream version bumped)
+        if: steps.merge.outputs.changed == 'true' && steps.version.outputs.new_version == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build-release.yaml --ref main -f release-tag="${{ steps.version.outputs.upstream_tag }}"
+          echo "Triggered full release for ${{ steps.version.outputs.upstream_tag }}"
+
+      - name: Trigger pre-release build (main changed, no version bump)
+        if: steps.merge.outputs.changed == 'true' && steps.version.outputs.new_version != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run build-pre-release.yaml --ref main
