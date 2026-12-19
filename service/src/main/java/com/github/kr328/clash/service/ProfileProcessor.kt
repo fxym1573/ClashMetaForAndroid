@@ -2,6 +2,7 @@ package com.github.kr328.clash.service
 
 import android.content.Context
 import android.net.Uri
+import com.github.kr328.clash.common.constants.ProfileNames
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.FetchStatus
@@ -66,9 +67,21 @@ object ProfileProcessor {
                         val updateInterval = subscriptionInfo?.subUpdateInterval
                             ?.takeIf { old == null && snapshot.interval == 0L }
                             ?: snapshot.interval
+
+                        // When the profile name is the sentinel, derive it from
+                        // the subscription (Content-Disposition / URL path).
+                        val resolvedName = if (snapshot.name == ProfileNames.USE_SUBSCRIPTION) {
+                            subscriptionInfo?.subName
+                                ?.let { normalizeSubscriptionName(it) }
+                                ?.takeIf { it.isNotBlank() }
+                                ?: ProfileNames.FALLBACK
+                        } else {
+                            snapshot.name
+                        }
+
                         val new = Imported(
                             snapshot.uuid,
-                            snapshot.name,
+                            resolvedName,
                             snapshot.type,
                             snapshot.source,
                             updateInterval,
@@ -207,6 +220,28 @@ object ProfileProcessor {
                 }
             }
         }
+    }
+
+    /**
+     * Clean up a suggested subscription name for display: trim, strip a
+     * trailing config file extension, and drop common generic filenames.
+     */
+    private fun normalizeSubscriptionName(raw: String): String {
+        var name = raw.trim()
+        val lower = name.lowercase(java.util.Locale.getDefault())
+        for (ext in listOf(".yaml", ".yml", ".txt", ".conf")) {
+            if (lower.endsWith(ext)) {
+                name = name.substring(0, name.length - ext.length).trim()
+                break
+            }
+        }
+        if (name.equals("config", ignoreCase = true) ||
+            name.equals("profile", ignoreCase = true) ||
+            name.equals("subscription", ignoreCase = true)
+        ) {
+            return ""
+        }
+        return name
     }
 
     private fun Pending.enforceFieldValid() {

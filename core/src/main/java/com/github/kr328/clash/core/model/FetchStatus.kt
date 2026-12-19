@@ -11,6 +11,7 @@ data class FetchStatus(
     val args: List<String>,
     val progress: Int,
     val max: Int,
+    val subName: String? = null,
     val subUpload: Long? = null,
     val subDownload: Long? = null,
     val subTotal: Long? = null,

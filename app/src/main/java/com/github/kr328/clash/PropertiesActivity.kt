@@ -1,5 +1,6 @@
 package com.github.kr328.clash
 
+import com.github.kr328.clash.common.constants.ProfileNames
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.setUUID
 import com.github.kr328.clash.common.util.uuid
@@ -90,9 +91,21 @@ class PropertiesActivity : BaseActivity<PropertiesDesign>() {
             }
             else -> {
                 try {
+                    // If the user left the default name untouched on a remote
+                    // profile, mark it so the service can adopt the name
+                    // suggested by the subscription itself.
+                    val nameToCommit = if (
+                        profile.type != Profile.Type.File &&
+                        profile.name == getString(R.string.new_profile)
+                    ) {
+                        ProfileNames.USE_SUBSCRIPTION
+                    } else {
+                        profile.name
+                    }
+
                     withProcessing { updateStatus ->
                         withProfile {
-                            patch(profile.uuid, profile.name, profile.source, profile.interval, profile.ageSecretKey)
+                            patch(profile.uuid, nameToCommit, profile.source, profile.interval, profile.ageSecretKey)
 
                             coroutineScope {
                                 commit(profile.uuid) {

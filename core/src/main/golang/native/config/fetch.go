@@ -26,6 +26,7 @@ type Status struct {
 	Args              []string `json:"args"`
 	Progress          int      `json:"progress"`
 	MaxProgress       int      `json:"max"`
+	SubName           string   `json:"subName,omitempty"`
 	SubUpload         *int64   `json:"subUpload,omitempty"`
 	SubDownload       *int64   `json:"subDownload,omitempty"`
 	SubTotal          *int64   `json:"subTotal,omitempty"`
@@ -36,6 +37,72 @@ type Status struct {
 type fetchHeader struct {
 	SubscriptionUserInfo  string
 	ProfileUpdateInterval string
+	ContentDisposition    string
+	SubscriptionName      string
+}
+
+// subscriptionName resolves a suggested profile name from the subscription
+// response. Content-Disposition (filename* / filename) takes priority, then
+// the last segment of the URL path. The returned name keeps its file
+// extension for now; the Kotlin layer strips it.
+func subscriptionName(disposition string, rawURL string) string {
+	if name := dispositionFilename(disposition); name != "" {
+		return name
+	}
+
+	if parsed, err := U.Parse(rawURL); err == nil {
+		segment := parsed.Path
+		if i := strings.LastIndex(segment, "/"); i >= 0 {
+			segment = segment[i+1:]
+		}
+		segment, err = U.PathUnescape(segment)
+		if err == nil && strings.TrimSpace(segment) != "" {
+			return segment
+		}
+	}
+
+	return ""
+}
+
+// dispositionFilename parses filename* (RFC 5987) and filename parameters
+// from a Content-Disposition header value. UTF-8 filename* wins over plain
+// filename, matching Clash Verge Rev behavior.
+func dispositionFilename(header string) string {
+	var plain string
+	for _, part := range strings.Split(header, ";") {
+		part = strings.TrimSpace(part)
+		eq := strings.IndexByte(part, '=')
+		if eq < 0 {
+			continue
+		}
+		key := strings.TrimSpace(part[:eq])
+		value := strings.Trim(strings.TrimSpace(part[eq+1:]), `"`)
+		if strings.EqualFold(key, "filename*") {
+			if decoded := decodeRFC5987(value); decoded != "" {
+				return decoded
+			}
+		} else if strings.EqualFold(key, "filename") && plain == "" {
+			plain = value
+		}
+	}
+	return plain
+}
+
+func decodeRFC5987(value string) string {
+	// Format: charset'language'percent-encoded-value
+	parts := strings.SplitN(value, "'", 3)
+	if len(parts) != 3 {
+		return ""
+	}
+	// Only UTF-8 and ISO-8859-1 are handled; other charsets fall back to plain.
+	if charset := strings.ToLower(parts[0]); charset != "utf-8" && charset != "utf8" && charset != "iso-8859-1" {
+		return ""
+	}
+	decoded, err := U.QueryUnescape(strings.ReplaceAll(parts[2], "+", "%2B"))
+	if err != nil {
+		return ""
+	}
+	return decoded
 }
 
 func openUrl(ctx context.Context, url string) (io.ReadCloser, fetchHeader, error) {
@@ -48,6 +115,7 @@ func openUrl(ctx context.Context, url string) (io.ReadCloser, fetchHeader, error
 	return response.Body, fetchHeader{
 		SubscriptionUserInfo:  response.Header.Get("subscription-userinfo"),
 		ProfileUpdateInterval: response.Header.Get("profile-update-interval"),
+		ContentDisposition:    response.Header.Get("content-disposition"),
 	}, nil
 }
 
@@ -77,6 +145,8 @@ func fetch(url *U.URL, file string) (fetchHeader, error) {
 	}
 
 	defer reader.Close()
+
+	header.SubscriptionName = subscriptionName(header.ContentDisposition, url.String())
 
 	return header, writeFile(file, reader)
 }
@@ -120,7 +190,8 @@ func parseProfileUpdateInterval(value string) (int64, bool) {
 func reportSubscriptionInfo(header fetchHeader, reportStatus func(string)) {
 	userinfo := header.SubscriptionUserInfo
 	updateIntervalHeader := header.ProfileUpdateInterval
-	if userinfo == "" && updateIntervalHeader == "" {
+	subName := header.SubscriptionName
+	if userinfo == "" && updateIntervalHeader == "" && subName == "" {
 		return
 	}
 
@@ -129,6 +200,7 @@ func reportSubscriptionInfo(header fetchHeader, reportStatus func(string)) {
 		Args:        []string{},
 		Progress:    -1,
 		MaxProgress: -1,
+		SubName:     subName,
 	}
 
 	if userinfo != "" {

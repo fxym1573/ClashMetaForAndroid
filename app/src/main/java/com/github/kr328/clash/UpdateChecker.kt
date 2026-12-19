@@ -77,11 +77,13 @@ object UpdateChecker {
     /**
      * Compare two dotted numeric versions (e.g. 2.11.38 vs 2.11.39).
      * Returns true only when [remote] is strictly newer than [local].
-     * Non-numeric segments are ignored; equal versions return false.
+     * Flavor suffixes appended to versionName (".Meta" / ".Alpha" / ".debug")
+     * and pre-release tags ("-rc1") are ignored; equal versions return false.
+     * If either version cannot be parsed, returns false to avoid false alarms.
      */
     fun isNewer(remote: String, local: String): Boolean {
         val r = parse(remote) ?: return false
-        val l = parse(local) ?: return true
+        val l = parse(local) ?: return false
         for (i in 0 until maxOf(r.size, l.size)) {
             val rv = r.getOrElse(i) { 0 }
             val lv = l.getOrElse(i) { 0 }
@@ -160,10 +162,22 @@ object UpdateChecker {
             ?: apks.first()
     }
 
+    /**
+     * Parse the leading numeric segments of a version string.
+     *
+     * Release tags are plain "2.11.38", but the installed app's versionName
+     * carries a flavor suffix from build.gradle.kts (e.g. "2.11.38.Meta",
+     * "2.11.38.Alpha", "2.11.38.Meta.debug"). Parsing stops at the first
+     * non-numeric segment so both forms reduce to the same numeric core.
+     */
     private fun parse(version: String): List<Int>? {
-        val core = version.substringBefore('-').trim()
+        val core = version.trim().substringBefore('-')
         if (core.isEmpty()) return null
-        val parts = core.split('.').map { it.toIntOrNull() ?: return null }
+        val parts = mutableListOf<Int>()
+        for (segment in core.split('.')) {
+            val number = segment.toIntOrNull() ?: break
+            parts.add(number)
+        }
         return if (parts.isEmpty()) null else parts
     }
 }
