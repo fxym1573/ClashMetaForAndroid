@@ -23,7 +23,8 @@ jobs:
         run: |
           git remote add upstream https://github.com/MetaCubeX/ClashMetaForAndroid.git || \
           git remote set-url upstream https://github.com/MetaCubeX/ClashMetaForAndroid.git
-          git fetch upstream main --tags
+          git fetch upstream main
+          git fetch upstream '+refs/tags/v*:refs/tags/upstream-v*'
 
       - name: Merge upstream into fork main
         id: merge
